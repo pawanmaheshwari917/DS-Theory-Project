@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="row between reveal reveal-1" style="margin-bottom: 22px; align-items: flex-end;">
+  <div>
+    <span class="eyebrow">📅 Day by day · doubly linked list</span>
+    <h1 class="page-title">Power <span class="grad-text">history</span></h1>
+    <p>Each day knows the day before and after. Searching by date is a binary search on the sorted dates.</p>
+  </div>
+  <form class="search-pill" style="width: 320px; margin-left: 0; height: 46px;" method="get">
+    <label class="sr-only" for="date">Find a day</label>
+    <input id="date" name="date" type="date" value="{{ search.date if search else '' }}"
+           min="{{ dates[0] if dates else '' }}" max="{{ dates[-1] if dates else '' }}">
+    <button class="btn btn-navy btn-sm" type="submit">Find</button>
+  </form>
+</div>
+
+{% if not day %}
+  <div class="card empty reveal">
+    <div class="emoji">📭</div><h3>No saved days yet</h3>
+    <p>Generate 7 sample days from your house, or save today's plan.</p>
+    <div class="row" style="justify-content:center; margin-top: 16px;">
+      <form action="{{ url_for('history_regenerate') }}" method="post"><button class="btn btn-purple">Generate 7 days</button></form>
+      <form action="{{ url_for('history_save_today') }}" method="post"><button class="btn btn-ghost">Save today</button></form>
+    </div>
+  </div>
+{% else %}
+
+<div class="row reveal reveal-2" style="justify-content: center; gap: 18px; margin-bottom: 22px;">
+  <a class="btn btn-ghost {% if not has_prev %}disabled{% endif %}" href="?move=prev" {% if not has_prev %}aria-disabled="true"{% endif %}>◀ Previous</a>
+  <div class="chain" aria-label="Days in history">
+    {% for d in dates %}
+      <a class="chip {% if d == day.date %}chip-violet{% endif %}" href="?date={{ d }}" style="{% if d == day.date %}font-weight:700;{% endif %}">{{ d[5:] }}</a>
+      {% if not loop.last %}<span class="arrow" aria-hidden="true">⇄</span>{% endif %}
+    {% endfor %}
+  </div>
+  <a class="btn btn-ghost {% if not has_next %}disabled{% endif %}" href="?move=next" {% if not has_next %}aria-disabled="true"{% endif %}>Next ▶</a>
+</div>
+
+{% if search and search.found %}
+  <p class="flash info reveal" style="margin-bottom: 18px;">🔎 Found {{ search.date }} with binary search: checked index {{ search.checked|join(' → ') }} ({{ search.checked|length }} step{{ '' if search.checked|length == 1 else 's' }} for {{ search.dates|length }} days).</p>
+{% endif %}
+
+<div class="bento">
+  <section class="card {{ 'card-sunset' if day.weather == 'sunny' else 'card-gradient' }} span-5 row-2 reveal reveal-3" style="padding: 32px;">
+    <span class="chip" style="background: rgba(255,255,255,.22); color:#fff; border-color: rgba(255,255,255,.45);">Day {{ position }} of {{ total }}</span>
+    <div style="font-size: 72px; line-height: 1; margin: 18px 0 6px;">{{ '☀️' if day.weather == 'sunny' else '☁️' }}</div>
+    <h2 style="font-size: 38px; font-weight: 800;">{{ day.date }}</h2>
+    <p style="font-size: 16px; margin-top: 6px;">{{ day.weather|capitalize }} · {{ day.cut_hours }} hours of load-shedding</p>
+    <div class="row" style="margin-top: 16px;">
+      {% for c in day.cuts %}<span class="chip" style="background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4);">{{ pretty_hour(c[0]) }}–{{ pretty_hour(c[1]) }}</span>{% endfor %}
+    </div>
+    <p style="margin-top: 22px; font-size: 17px; font-weight: 600; opacity: 1;">🏆 {{ day.headline }}</p>
+  </section>
+
+  <section class="card span-7 reveal reveal-4">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🔋</span>Battery that day</h3><span class="muted">shaded = load-shedding</span></div>
+    <div class="chart-box"><canvas id="dayChart" aria-label="Battery percentage for this day"></canvas></div>
+  </section>
+
+  <section class="card span-7 reveal reveal-5">
+    <div class="grid-2">
+      <dl class="kv">
+        <dt><strong>Smart plan</strong></dt><dd></dd>
+        <dt>Essential hours</dt><dd>{{ day.smart.essential_served|round(1) }} / {{ day.essential_wanted }}</dd>
+        <dt>Battery dies</dt><dd>{{ day.smart.battery_death or 'never' }}</dd>
+        <dt>Lowest battery</dt><dd>{{ day.smart.min_battery_percent|round|int }}%</dd>
+        <dt>Bill</dt><dd>{{ format_pkr(day.smart.bill_pkr) }}</dd>
+      </dl>
+      <dl class="kv">
+        <dt><strong>Normal plan</strong></dt><dd></dd>
+        <dt>Essential hours</dt><dd>{{ day.normal.essential_served|round(1) }} / {{ day.essential_wanted }}</dd>
+        <dt>Battery dies</dt><dd {% if day.normal.battery_death %}style="color: var(--danger);"{% endif %}>{{ day.normal.battery_death or 'never' }}</dd>
+        <dt>Lowest battery</dt><dd>{{ day.normal.min_battery_percent|round|int }}%</dd>
+        <dt>Bill</dt><dd>{{ format_pkr(day.normal.bill_pkr) }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card span-12 reveal reveal-6">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">📊</span>Essential hours, all days</h3>
+      <div class="row">
+        <form action="{{ url_for('history_save_today') }}" method="post"><button class="btn btn-ghost btn-sm">Save today's plan</button></form>
+        <form action="{{ url_for('history_regenerate') }}" method="post"><button class="btn btn-ghost btn-sm">Re-plan 7 sample days</button></form>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="weekChart" aria-label="Essential hours per day"></canvas></div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if day %}
+<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+<script>
+  (function () {
+    var day = {{ day|tojson }};
+    var labels = [];
+    for (var h = 0; h < 24; h++) { labels.push((h < 10 ? "0" : "") + h + ":00"); }
+    var cuts = [];
+    day.smart.sources.forEach(function (s, h) { if (s !== "grid") { cuts.push(h); } });
+    PowerPlan.batteryLine("dayChart", labels, [
+      PowerPlan.lineDataset("Smart", day.smart.battery_percent, "rgba(139,108,255,0.40)", "rgba(255,46,147,0.02)", "#6A4CFF"),
+      PowerPlan.lineDataset("Normal", day.normal.battery_percent, "rgba(0,0,0,0)", "rgba(0,0,0,0)", "#FF8A3D", true)
+    ], cuts);
+
+    fetch({{ url_for('api_history')|tojson }}).then(function (r) { return r.json(); }).then(function (d) {
+      PowerPlan.barChart("weekChart", d.dates.map(function (x, i) { return x.slice(5) + (d.weather[i] === "sunny" ? " ☀️" : " ☁️"); }), [
+        PowerPlan.barDataset("Normal", d.normal_essential, "#FFC83B", "#FF8A3D"),
+        PowerPlan.barDataset("Smart", d.smart_essential, "#B79CFF", "#6A4CFF")
+      ]);
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

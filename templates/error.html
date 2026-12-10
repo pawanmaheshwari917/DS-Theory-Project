@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<section class="card empty reveal" style="max-width: 560px; margin: 40px auto;">
+  <div class="emoji">🔌</div>
+  <h3>{{ code }} · Power interrupted</h3>
+  <p>{{ message }}</p>
+  <div class="row" style="justify-content:center; margin-top:18px;">
+    <a class="btn btn-navy" href="{{ url_for('landing') }}">Go home</a>
+    <a class="btn btn-ghost" href="{{ url_for('dashboard') }}">Dashboard</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{
+  "house": {
+    "name": "Demo Home",
+    "rooms": [
+      {
+        "name": "Bedroom",
+        "appliances": [
+          {"name": "Ceiling Fan", "watts": 80, "priority": 1, "wanted_hours": [[0, 24]], "icon": "🌀"},
+          {"name": "LED Light", "watts": 15, "priority": 3, "wanted_hours": [[18, 24]], "icon": "💡"},
+          {"name": "Phone Charger", "watts": 10, "priority": 3, "wanted_hours": [[20, 24]], "icon": "🔋"}
+        ]
+      },
+      {
+        "name": "Lounge",
+        "appliances": [
+          {"name": "Ceiling Fan", "watts": 80, "priority": 1, "wanted_hours": [[8, 24]], "icon": "🌀"},
+          {"name": "LED TV", "watts": 100, "priority": 4, "wanted_hours": [[19, 23]], "icon": "📺"},
+          {"name": "Wi-Fi Router", "watts": 12, "priority": 1, "wanted_hours": [[0, 24]], "icon": "📶"},
+          {"name": "Lights", "watts": 30, "priority": 2, "wanted_hours": [[18, 24]], "icon": "💡"}
+        ]
+      },
+      {
+        "name": "Kitchen",
+        "appliances": [
+          {"name": "Fridge", "watts": 150, "priority": 1, "wanted_hours": [[0, 24]], "icon": "🧊"},
+          {"name": "LED Light", "watts": 15, "priority": 3, "wanted_hours": [[18, 23]], "icon": "💡"}
+        ]
+      },
+      {
+        "name": "Master Bedroom",
+        "appliances": [
+          {"name": "Inverter AC", "watts": 1200, "priority": 5, "wanted_hours": [[13, 17], [21, 24], [0, 6]], "icon": "❄️"},
+          {"name": "Ceiling Fan", "watts": 80, "priority": 2, "wanted_hours": [[0, 24]], "icon": "🌀"}
+        ]
+      },
+      {
+        "name": "Utility",
+        "appliances": [
+          {"name": "Iron", "watts": 1000, "priority": 5, "wanted_hours": [[9, 10]], "icon": "👕"},
+          {"name": "Washing Machine", "watts": 500, "priority": 4, "wanted_hours": [[10, 12]], "icon": "🧺"},
+          {"name": "Water Pump", "watts": 750, "priority": 3, "wanted_hours": [[7, 8], [20, 21]], "icon": "🚰"}
+        ]
+      }
+    ]
+  },
+  "settings": {
+    "battery_wh": 2400,
+    "battery_start_percent": 80,
+    "inverter_max_w": 2000,
+    "solar_panel_w": 1500,
+    "weather": "sunny",
+    "grid_charge_rate_w": 300,
+    "unit_price_pkr": 60,
+    "cuts": [[8, 10], [14, 16], [20, 22]]
+  }
+}

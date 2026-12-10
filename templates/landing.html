@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Beat load-shedding{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block content %}
+<section class="landing">
+  <div>
+    <span class="eyebrow reveal reveal-1">⚡ Beat load-shedding</span>
+    <h1 class="hero-title reveal reveal-2">Never lose power<br>to <span class="grad-text">load-shedding</span></h1>
+    <p class="lead reveal reveal-3">
+      PowerPlan turns your cut schedule, battery and appliances into a smart 24-hour plan.
+      Essentials like the fridge, fans and Wi-Fi stay on, and you get a warning before the battery dies.
+    </p>
+
+    <form class="pill-form reveal reveal-4" action="{{ url_for('quick_start') }}" method="post">
+      <label class="sr-only" for="battery_wh">Battery size in watt-hours</label>
+      <input class="input" id="battery_wh" name="battery_wh" type="number" min="100" max="100000" step="50"
+             placeholder="Enter battery size (Wh)" value="{{ settings.battery_wh }}" required>
+      <button class="btn btn-navy" type="submit">Plan My Day</button>
+    </form>
+    <p class="tiny reveal reveal-4">
+      <span class="chip chip-violet chip-dot">{{ house.appliance_count() }} appliances · {{ house.room_names()|length }} rooms loaded</span>
+      <a class="muted" href="{{ url_for('schedule_page') }}">Edit cut times →</a>
+    </p>
+
+    <div class="stats-row reveal reveal-5">
+      <div class="stat"><div class="big-number">24h</div><p>Hour-by-hour<br>power plan</p></div>
+      <div class="stat"><div class="big-number">5</div><p>Priority levels,<br>essentials first</p></div>
+      <div class="stat"><div class="big-number">{{ stats.longer_text }}</div><p>{{ stats.longer_label }}</p></div>
+    </div>
+  </div>
+
+  <div class="composition reveal reveal-3" aria-hidden="true">
+    {# All shapes live on a 520px-tall "stage" that is scaled down as one piece on shorter screens #}
+    <div class="comp-stage">
+      <div class="halo"></div>
+      <div class="shape sun" style="right: 6%; top: 2%; animation-delay: -2s;"></div>
+      <div class="shape torus" style="width: 150px; height: 150px; left: 2%; top: 6%; animation-delay: -4s;"></div>
+      <div class="shape sphere pink" style="width: 96px; height: 96px; left: 10%; bottom: 10%; animation-delay: -1s;"></div>
+      <div class="shape sphere mint" style="width: 54px; height: 54px; right: 12%; bottom: 20%; animation-delay: -3s;"></div>
+      <div class="shape sphere violet" style="width: 40px; height: 40px; left: 44%; top: 4%; animation-delay: -5s;"></div>
+      <div class="shape cube" style="right: 30%; bottom: 4%; animation-delay: -2.5s;"></div>
+      <div class="shape plug" style="left: 31%; bottom: 2%; animation-delay: -1.5s;"><span></span></div>
+
+      <div class="shape battery-3d" style="left: 50%; top: 50%; margin: -150px 0 0 -85px; --level: {{ stats.battery_now|round|int }}%; animation-duration: 7s;">
+        <div class="cap"></div>
+        <div class="body"><div class="fill"></div></div>
+        <div class="bolt"><svg><use href="#i-bolt"/></svg></div>
+      </div>
+
+      <span class="sparkle" style="left: 38%; top: 16%;">+</span>
+      <span class="sparkle" style="right: 4%; top: 52%; animation-delay: -2s;">+</span>
+      <span class="sparkle" style="left: 4%; top: 58%; animation-delay: -3s;">+</span>
+
+      <div class="mini-card" style="left: 0; top: 42%; animation-delay: -1s;">
+        <span class="mini-icon">🔋</span><span>Battery {{ stats.battery_now|round|int }}%<small>{{ stats.battery_note }}</small></span>
+      </div>
+      <div class="mini-card" style="right: 0; top: 30%; animation-delay: -3s;">
+        <span class="mini-icon">⚡</span><span>Next cut {{ stats.next_cut_text }}<small>{{ stats.next_cut_note }}</small></span>
+      </div>
+      <div class="mini-card" style="right: 4%; bottom: 6%; animation-delay: -4.5s;">
+        <span class="mini-icon">{{ stats.paused_icon }}</span><span>{{ stats.paused_text }}<small>{{ stats.paused_note }}</small></span>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

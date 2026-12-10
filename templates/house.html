@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}My House{% endblock %}
+{% block content %}
+<div class="row between reveal reveal-1" style="margin-bottom: 22px; align-items: flex-end;">
+  <div>
+    <span class="eyebrow">🏠 House tree · rooms → appliances</span>
+    <h1 class="page-title">{{ house.name }} <span class="grad-text">{{ house.total_watts() }} W</span></h1>
+    <p>{{ rooms|length }} rooms · {{ house.appliance_count() }} appliances. Room totals are a recursive sum over the tree.</p>
+  </div>
+  <div class="row">
+    <form action="{{ url_for('undo') }}" method="post">
+      <input type="hidden" name="next" value="{{ url_for('house_page') }}">
+      <button class="btn btn-ghost" type="submit" {% if not undo_label %}disabled{% endif %}
+              title="{{ undo_label or 'Nothing to undo' }}">
+        <svg width="16" height="16"><use href="#i-undo"/></svg>
+        Undo{% if undo_label %}: {{ undo_label }}{% endif %}
+      </button>
+    </form>
+    <form action="{{ url_for('load_demo') }}" method="post"
+          onsubmit="return confirm('Replace your house and settings with the demo house? (You can undo this.)');">
+      <input type="hidden" name="next" value="{{ url_for('house_page') }}">
+      <button class="btn btn-purple" type="submit">Load demo house</button>
+    </form>
+  </div>
+</div>
+
+{% if query %}
+  <div class="flash info reveal" style="margin-bottom: 18px;">
+    🔎 {{ matches }} match{{ '' if matches == 1 else 'es' }} for “{{ query }}”.
+    <a class="muted" href="{{ url_for('house_page') }}" style="margin-left:auto;">Clear search ✕</a>
+  </div>
+{% endif %}
+
+<div class="bento">
+  <div class="span-8 stack">
+    {% if not rooms %}
+      <div class="card empty reveal">
+        <div class="emoji">🏡</div>
+        <h3>No rooms yet</h3>
+        <p>Add your first room on the right, or load the demo house to see PowerPlan in action.</p>
+      </div>
+    {% endif %}
+
+    {% for room in rooms %}
+    <section class="card room-card lift reveal reveal-{{ loop.index if loop.index < 6 else 6 }}" id="room-{{ loop.index }}">
+      <div class="room-head">
+        <div class="row">
+          <h3>{{ room.name }}</h3>
+          <span class="watt-badge">{{ room.watts }} W</span>
+          <span class="muted">{{ room.appliances|length }} appliance{{ '' if room.appliances|length == 1 else 's' }}</span>
+        </div>
+        <div class="row">
+          <details class="editor">
+            <summary class="btn btn-ghost btn-sm">Rename</summary>
+            <form class="row edit-box" action="{{ url_for('room_rename') }}" method="post">
+              <input type="hidden" name="room" value="{{ room.name }}">
+              <input class="input" name="new_name" value="{{ room.name }}" required maxlength="40" style="max-width: 220px; height: 38px;">
+              <button class="btn btn-navy btn-sm" type="submit">Save</button>
+            </form>
+          </details>
+          <form action="{{ url_for('room_delete') }}" method="post"
+                onsubmit="return confirm('Delete {{ room.name }} and its {{ room.appliances|length }} appliances?');">
+            <input type="hidden" name="room" value="{{ room.name }}">
+            <button class="btn btn-danger btn-sm" type="submit">Delete room</button>
+          </form>
+        </div>
+      </div>
+
+      {% if not room.appliances %}
+        <p class="muted" style="margin-bottom: 12px;">No appliances in this room yet.</p>
+      {% endif %}
+      <div class="grid-auto">
+        {% for item in room.appliances %}{% set a = item.a %}
+        <article class="app-card" {% if item.hit %}style="outline: 3px solid var(--purple);"{% endif %}>
+          <div class="top">
+            <span class="emoji">{{ a.icon }}</span>
+            <div>
+              <div class="name">{{ a.name }}</div>
+              <div class="meta">{{ a.watts }} W · {{ item.hours }}</div>
+            </div>
+          </div>
+          <div class="row" style="gap:6px;">
+            <span class="chip prio-{{ a.priority }}">{{ a.priority }} · {{ a.priority_name() }}</span>
+            <span class="chip">{{ a.wanted_hour_count() }} h/day</span>
+          </div>
+          <details class="editor">
+            <summary class="muted" style="font-weight:600;">✏️ Edit / delete</summary>
+            <form class="edit-box form-grid" action="{{ url_for('appliance_edit') }}" method="post">
+              <input type="hidden" name="room" value="{{ room.name }}">
+              <input type="hidden" name="old_name" value="{{ a.name }}">
+              <div class="field span-2"><label>Name</label><input class="input" name="name" value="{{ a.name }}" required maxlength="40"></div>
+              <div class="field"><label>Watts</label><input class="input" name="watts" type="number" min="1" max="10000" value="{{ a.watts }}" required></div>
+              <div class="field"><label>Priority</label>
+                <select class="input" name="priority">
+                  {% for p, label in priority_names.items() %}<option value="{{ p }}" {% if p == a.priority %}selected{% endif %}>{{ p }} · {{ label }}</option>{% endfor %}
+                </select></div>
+              <div class="field"><label>Wanted hours</label><input class="input" name="hours" value="{{ item.hours }}" placeholder="0-24 or 18-23, 0-6"></div>
+              <div class="field"><label>Icon</label>
+                <select class="input" name="icon">
+                  {% for ic in icons %}<option {% if ic == a.icon %}selected{% endif %}>{{ ic }}</option>{% endfor %}
+                </select></div>
+              <div class="row span-2">
+                <button class="btn btn-navy btn-sm" type="submit">Save changes</button>
+                <button class="btn btn-danger btn-sm" type="submit" formaction="{{ url_for('appliance_delete') }}" formnovalidate
+                        onclick="return confirm('Remove {{ a.name }}?');">Delete</button>
+              </div>
+            </form>
+          </details>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+
+  <aside class="span-4 stack">
+    <section class="card card-gradient reveal reveal-2">
+      <span class="eyebrow" style="color:#fff;">Whole house</span>
+      <div class="big-number" style="font-size:46px; margin: 6px 0;">{{ house.total_watts() }} W</div>
+      <p>If every appliance ran at once. During a cut the planner only runs what fits in your battery budget.</p>
+      <div class="row" style="margin-top:16px;">
+        <a class="btn btn-white btn-sm" href="{{ url_for('dashboard') }}">See today's plan <span class="arrow-box"><svg width="14" height="14"><use href="#i-arrow"/></svg></span></a>
+      </div>
+    </section>
+
+    <section class="card reveal reveal-3">
+      <div class="card-head"><h3 class="card-title"><span class="card-icon">🚪</span>Add a room</h3></div>
+      <form class="pill-form" action="{{ url_for('room_add') }}" method="post">
+        <label class="sr-only" for="new-room">Room name</label>
+        <input class="input" id="new-room" name="room" placeholder="e.g. Guest Room" required maxlength="40">
+        <button class="btn btn-navy" type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="card reveal reveal-4">
+      <div class="card-head"><h3 class="card-title"><span class="card-icon">🔌</span>Add an appliance</h3></div>
+      {% if rooms %}
+      <form class="form-grid" action="{{ url_for('appliance_add') }}" method="post">
+        <div class="field span-2"><label for="ap-room">Room</label>
+          <select class="input" id="ap-room" name="room">{% for r in rooms %}<option>{{ r.name }}</option>{% endfor %}</select></div>
+        <div class="field span-2"><label for="ap-name">Name</label><input class="input" id="ap-name" name="name" placeholder="e.g. Laptop" required maxlength="40"></div>
+        <div class="field"><label for="ap-watts">Watts</label><input class="input" id="ap-watts" name="watts" type="number" min="1" max="10000" placeholder="60" required></div>
+        <div class="field"><label for="ap-prio">Priority</label>
+          <select class="input" id="ap-prio" name="priority">
+            {% for p, label in priority_names.items() %}<option value="{{ p }}" {% if p == 3 %}selected{% endif %}>{{ p }} · {{ label }}</option>{% endfor %}
+          </select></div>
+        <div class="field"><label for="ap-hours">Wanted hours</label><input class="input" id="ap-hours" name="hours" value="0-24"><span class="hint">e.g. 18-23, 0-6</span></div>
+        <div class="field"><label for="ap-icon">Icon</label>
+          <select class="input" id="ap-icon" name="icon">{% for ic in icons %}<option>{{ ic }}</option>{% endfor %}</select></div>
+        <div class="span-2"><button class="btn btn-purple" type="submit" style="width:100%;">Add appliance</button></div>
+      </form>
+      {% else %}
+        <p class="muted">Add a room first.</p>
+      {% endif %}
+    </section>
+
+    <section class="card reveal reveal-5">
+      <div class="card-head"><h3 class="card-title"><span class="card-icon">🎯</span>Priorities</h3></div>
+      <div class="stack" style="gap:8px;">
+        {% for p, label in priority_names.items() %}
+          <div class="row"><span class="chip prio-{{ p }}">{{ p }} · {{ label }}</span>
+            <span class="muted">{{ ['Never switched off', 'Kept on if at all possible', 'On when the budget allows', 'First to pause', 'Only with spare power'][p-1] }}</span></div>
+        {% endfor %}
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

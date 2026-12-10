@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PowerPlan{% endblock %} · PowerPlan</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {# ---------- background orbs ---------- #}
+  <div class="orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <div class="orb orb-4"></div>
+    <div class="orb orb-5"></div>
+  </div>
+
+  {# ---------- inline icon set ---------- #}
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 4 13.5h6.2L9 22l10-12.2h-6.4L13.5 2Z"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></symbol>
+      <symbol id="i-house" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></g></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></g></symbol>
+      <symbol id="i-compare" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></g></symbol>
+      <symbol id="i-history" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></g></symbol>
+      <symbol id="i-hood" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"/></g></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></g></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="shell">
+    <div class="glass-panel" aria-hidden="true"></div>
+
+    <nav class="sidebar" aria-label="Main">
+      {# Glass strip with the curved bump: the path is drawn by PowerPlan.initSidebar() in app.js #}
+      <div class="sb-glass" aria-hidden="true">
+        <svg class="sb-svg"><path class="sb-fill" d=""/><path class="sb-stroke" d=""/></svg>
+      </div>
+      <div class="sb-indicator" aria-hidden="true"><span class="sb-dot"><svg><use href="#i-home"/></svg></span></div>
+      <a class="logo-mark" href="{{ url_for('landing') }}" aria-label="PowerPlan home"><svg><use href="#i-bolt"/></svg></a>
+      {% for item in nav_items %}
+        <a class="side-btn {% if active == item.key %}active{% endif %}" href="{{ url_for(item.endpoint) }}"
+           aria-label="{{ item.label }}" {% if active == item.key %}aria-current="page"{% endif %}>
+          <svg><use href="#{{ item.icon }}"/></svg>
+          <span class="tip">{{ item.label }}</span>
+        </a>
+      {% endfor %}
+      <div class="side-spacer"></div>
+    </nav>
+
+    <div class="main">
+      <header class="topbar">
+        <a class="brand" href="{{ url_for('landing') }}">
+          <span>PowerPlan<small>Load-shedding &amp; solar planner</small></span>
+        </a>
+        <form class="search-pill" action="{{ url_for('house_page') }}" method="get" role="search">
+          <label class="sr-only" for="q">Search appliances</label>
+          <input id="q" name="q" placeholder="Search appliances…" value="{{ request.args.get('q', '') }}">
+          <svg><use href="#i-search"/></svg>
+        </form>
+        <div class="topbar-actions">
+          <a class="btn btn-navy" href="{{ url_for('dashboard') }}">Dashboard</a>
+          <a class="btn btn-purple" href="{{ url_for('house_page') }}">Get Started</a>
+        </div>
+      </header>
+
+      {# Only this area scrolls on desktop; the sidebar and top bar stay put. #}
+      <div class="scroll-area" id="scroll-area" tabindex="-1">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" role="status">
+            {% for category, message in messages %}
+              <div class="flash {{ category }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>PowerPlan.initSidebar(); PowerPlan.initScrollShell();</script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Under the Hood{% endblock %}
+{% block body_class %}dark-page{% endblock %}
+{% block head %}
+<style>
+  .ring-node circle.dot { transition: r .2s ease, fill .2s ease; }
+  .ring-node.on circle.dot { r: 15; }
+  .ring-node.on text { font-weight: 700; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="row between reveal reveal-1" style="margin-bottom: 22px; align-items: flex-end;">
+  <div>
+    <span class="eyebrow">🧠 Under the hood · live data structures</span>
+    <h1 class="page-title">How PowerPlan <span class="grad-text" style="background: linear-gradient(90deg,#C6B4FF,#FF7AD9); -webkit-background-clip:text; background-clip:text;">thinks</span></h1>
+    <p class="lead" style="max-width: 760px;">Every box below is drawn from the real objects the planner is using right now ({{ '%02d'|format(hour) }}:00). Add <code>?hour=14</code> to the URL to look at another hour.</p>
+  </div>
+</div>
+
+<div class="bento">
+  {# ---------- General tree ---------- #}
+  <section class="card card-dark span-8 reveal reveal-2">
+    <div class="card-head">
+      <h3 class="card-title">🌳 General tree · House → Rooms → Appliances</h3>
+      <span class="bo">total(): O(n) · n = {{ node_count }}</span>
+    </div>
+    <div style="overflow-x: auto;">
+      <svg class="tree-svg" viewBox="0 0 {{ tree.width }} {{ tree.height }}" width="100%">
+        {% for x1, y1, x2, y2 in tree.links %}
+          <path d="M{{ x1 }} {{ y1 }} C{{ x1 }} {{ (y1 + y2) / 2 }}, {{ x2 }} {{ (y1 + y2) / 2 }}, {{ x2 }} {{ y2 }}" fill="none" stroke="rgba(198,180,255,.55)" stroke-width="1.5"/>
+        {% endfor %}
+        {% for n in tree.nodes %}
+          {% set w = 156 if n.kind != 'leaf' else 150 %}
+          <g transform="translate({{ n.x - w / 2 }}, {{ n.y - 20 }})">
+            <rect width="{{ w }}" height="{{ 40 if n.kind != 'leaf' else 34 }}" rx="{{ 20 if n.kind != 'leaf' else 12 }}"
+                  fill="{{ 'url(#t-root)' if n.kind == 'root' else ('rgba(255,255,255,.92)' if n.kind == 'room' else 'rgba(255,255,255,.14)') }}"
+                  stroke="rgba(255,255,255,.35)"/>
+            <text x="{{ w / 2 }}" y="{{ 17 if n.kind != 'leaf' else 15 }}" text-anchor="middle" font-size="{{ 12 if n.kind != 'leaf' else 11 }}" font-weight="600"
+                  fill="{{ '#fff' if n.kind != 'room' else '#1E1B3A' }}">{{ n.label|truncate(22, True, '…') }}</text>
+            <text x="{{ w / 2 }}" y="{{ 31 if n.kind != 'leaf' else 28 }}" text-anchor="middle" font-size="9.5"
+                  fill="{{ 'rgba(255,255,255,.75)' if n.kind != 'room' else '#6A4CFF' }}" font-weight="600">{{ n.sub }}</text>
+          </g>
+        {% endfor %}
+        <defs><linearGradient id="t-root" x1="0" x2="1"><stop offset="0" stop-color="#8B6CFF"/><stop offset="1" stop-color="#FF2E93"/></linearGradient></defs>
+      </svg>
+    </div>
+  </section>
+
+  {# ---------- Circular linked list ---------- #}
+  <section class="card card-dark span-4 reveal reveal-3">
+    <div class="card-head">
+      <h3 class="card-title">⭕ Circular list · 24 h</h3>
+      <span class="bo">get(i): O(i)</span>
+    </div>
+    <div style="position: relative; max-width: 360px; margin: 0 auto;">
+      <svg class="ring-svg" viewBox="0 0 340 340" width="100%">
+        <circle cx="170" cy="170" r="140" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2" stroke-dasharray="3 6"/>
+        <circle id="ring-pointer" data-start="{{ hour }}" cx="170" cy="30" r="22" fill="none" stroke="#FFC83B" stroke-width="3" style="transition: cx .6s ease, cy .6s ease;"/>
+        {% for n in ring %}
+          {% set label = '%02d:00 · %s · runs on %s · battery %d%%'|format(n.hour, 'load-shedding' if n.cut else 'grid on', n.source, n.battery|round|int) %}
+          <g class="ring-node" data-x="{{ n.x }}" data-y="{{ n.y }}" data-label="{{ label }}">
+            <title>{{ label }}</title>
+            <circle class="dot" cx="{{ n.x }}" cy="{{ n.y }}" r="12"
+                    fill="{{ '#FF7AD9' if n.cut else '#21CFB4' }}" stroke="rgba(255,255,255,.8)" stroke-width="1.5"/>
+            <text x="{{ n.x }}" y="{{ n.y + 0.5 }}" text-anchor="middle" dominant-baseline="middle" font-size="9" fill="#1E1B3A" font-weight="600">{{ n.hour }}</text>
+          </g>
+        {% endfor %}
+        <text x="170" y="160" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">23.next → 0</text>
+        <text x="170" y="180" text-anchor="middle" fill="rgba(255,255,255,.65)" font-size="11">the pointer walks the ring</text>
+      </svg>
+    </div>
+    <p id="ring-readout" class="muted" style="text-align:center; min-height: 22px;" aria-live="polite"></p>
+  </section>
+
+  {# ---------- Priority queue ---------- #}
+  <section class="card card-dark span-7 reveal reveal-3">
+    <div class="card-head">
+      <h3 class="card-title">🚑 Priority queue · sorted linked list</h3>
+      <span class="bo">enqueue O(n) · dequeue O(1)</span>
+    </div>
+    {% if pq_hour is not none %}
+      <p style="margin-bottom: 14px;">Cut at <strong style="color:#fff;">{{ '%02d'|format(pq_hour) }}:00</strong> · {{ remaining }} cut hour{{ '' if remaining == 1 else 's' }} left (found by walking the ring) · budget <strong style="color:#fff;">{{ pq_budget }} W</strong>. Dequeue from the head; switch on if it fits.</p>
+      <div class="chain">
+        <span class="end">HEAD</span>
+        {% for r in pq_rows %}
+          <span class="box" style="{% if r.decision == 'paused' %}opacity:.55; border-style: dashed;{% endif %}">
+            <span class="e">{{ r.icon }}</span>{{ r.name }}
+            <small>p{{ r.priority }} · {{ r.watts }} W · {{ '✓ on' if r.decision == 'on' else '❚❚ paused' }}</small>
+          </span>
+          <span class="arrow">→</span>
+        {% endfor %}
+        <span class="end">None</span>
+      </div>
+    {% else %}
+      <p>No load-shedding in the schedule, so the priority queue is empty.</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Undo stack ---------- #}
+  <section class="card card-dark span-5 reveal reveal-4">
+    <div class="card-head">
+      <h3 class="card-title">🍽️ Undo stack</h3>
+      <span class="bo">push / pop O(1)</span>
+    </div>
+    {% if undo_labels %}
+      <div class="stack-visual">
+        {% for label in undo_labels[:6] %}<div class="plate">{% if loop.first %}TOP → {% endif %}{{ label }}</div>{% endfor %}
+        {% if undo_labels|length > 6 %}<p class="muted">… {{ undo_labels|length - 6 }} more below</p>{% endif %}
+      </div>
+    {% else %}
+      <p>The stack is empty. Change something on the House or Schedule page and it will appear here: the newest change sits on top and is undone first (LIFO).</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Startup queue ---------- #}
+  <section class="card card-dark span-7 reveal reveal-4">
+    <div class="card-head">
+      <h3 class="card-title">🚦 Startup queue (FIFO){% if startup %} · {{ '%02d'|format(startup.hour) }}:00{% endif %}</h3>
+      <span class="bo">enqueue / dequeue O(1)</span>
+    </div>
+    {% if startup %}
+      <div class="chain">
+        <span class="end">FRONT</span>
+        {% for a in startup.order %}
+          <span class="box"><span class="e">{{ a.icon }}</span>{{ a.name }}<small>+{{ a.after_seconds }}s</small></span>
+          {% if not loop.last %}<span class="arrow">→</span>{% endif %}
+        {% endfor %}
+        <span class="end">BACK</span>
+      </div>
+    {% else %}
+      <p>No power returns today, so the startup queue is never used.</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Binary search ---------- #}
+  <section class="card card-dark span-5 reveal reveal-5">
+    <div class="card-head">
+      <h3 class="card-title">🔎 Binary search · next cut</h3>
+      <span class="bo">O(log n)</span>
+    </div>
+    {% if next_cut %}
+      <p style="margin-bottom: 12px;">Sorted cut starts, looking for the first one after {{ '%02d'|format(hour) }}:00:</p>
+      <div class="bs-cells">
+        {% for v in next_cut.starts %}
+          <div class="cell {% if loop.index0 == next_cut.index %}found{% elif loop.index0 in next_cut.checked %}checked{% endif %}">
+            <small>[{{ loop.index0 }}]</small>{{ '%02d'|format(v) }}:00
+          </div>
+        {% endfor %}
+      </div>
+      <p style="margin-top: 12px;">Checked index {{ next_cut.checked|join(' → ') }} → answer <strong style="color:#fff;">{{ next_cut.pretty }}</strong>
+        in {{ next_cut.checked|length }} step{{ '' if next_cut.checked|length == 1 else 's' }}{% if next_cut.tomorrow %} (no more cuts today, so we wrap to tomorrow's first){% endif %}.</p>
+    {% else %}
+      <p>No cuts to search.</p>
+    {% endif %}
+  </section>
+
+  {# ---------- Doubly linked list ---------- #}
+  <section class="card card-dark span-7 reveal reveal-5">
+    <div class="card-head">
+      <h3 class="card-title">📅 Doubly linked list · history days</h3>
+      <span class="bo">prev / next O(1)</span>
+    </div>
+    <div class="chain">
+      <span class="end">None ⟵</span>
+      {% for d in history_dates %}
+        <span class="box" style="{% if d == current_date %}background: linear-gradient(135deg,#B79CFF,#8B6CFF); border-color: transparent;{% endif %}">{{ d[5:] }}{% if d == current_date %}<small style="color:#fff;">current</small>{% endif %}</span>
+        {% if not loop.last %}<span class="arrow">⇄</span>{% endif %}
+      {% endfor %}
+      <span class="end">⟶ None</span>
+    </div>
+  </section>
+
+  {# ---------- Singly linked list ---------- #}
+  <section class="card card-dark span-5 reveal reveal-6">
+    <div class="card-head">
+      <h3 class="card-title">📜 Singly linked list · event log</h3>
+      <span class="bo">append O(1) with tail</span>
+    </div>
+    {% if events %}
+      <div class="chain">
+        <span class="end">HEAD</span>
+        {% for e in events[:5] %}
+          <span class="box" style="max-width: 150px;"><small>{{ '%02d:%02d'|format(e.hour, e.minute) }}</small>{{ e.text|truncate(34, True, '…') }}</span>
+          <span class="arrow">→</span>
+        {% endfor %}
+        {% if events|length > 5 %}<span class="end">… +{{ events|length - 5 }}</span><span class="arrow">→</span>{% endif %}
+        <span class="end">None</span>
+      </div>
+    {% else %}
+      <p>No events in today's plan.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>PowerPlan.initRingWalker();</script>
+{% endblock %}

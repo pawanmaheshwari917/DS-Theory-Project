@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="row between reveal reveal-1" style="margin-bottom: 22px; align-items: flex-end;">
+  <div>
+    <span class="eyebrow">📊 Smart plan · {{ settings.weather|capitalize }} day</span>
+    <h1 class="page-title">Today's <span class="grad-text">power plan</span></h1>
+  </div>
+  <form class="hour-picker card" method="get" style="padding: 10px 18px; border-radius: 999px;">
+    <label for="hour" class="muted" style="font-weight:600;">Show hour</label>
+    <input type="range" id="hour" name="hour" min="0" max="23" value="{{ hour }}" oninput="this.nextElementSibling.textContent = String(this.value).padStart(2,'0') + ':00'" onchange="this.form.submit()">
+    <output style="font-weight:700; min-width: 48px;">{{ '%02d'|format(hour) }}:00</output>
+    <a class="chip" href="{{ url_for('dashboard') }}">Now</a>
+  </form>
+</div>
+
+<div class="bento">
+  {# ---------- hero battery card ---------- #}
+  <section class="card card-gradient span-8 reveal reveal-2" style="padding: 32px 36px;">
+    <div class="hero-battery">
+      <div class="battery-3d" style="--level: {{ slot.battery_percent_start|round|int }}%;">
+        <div class="cap"></div>
+        <div class="body"><div class="fill"></div></div>
+        <div class="bolt"><svg><use href="#i-bolt"/></svg></div>
+      </div>
+      <div style="min-width:0;">
+        <span class="chip" style="background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4);">{{ now_label }}</span>
+        <h2 style="margin-top: 10px;">{{ slot.battery_percent_start|round|int }}%</h2>
+        <p style="font-size: 18px; font-weight: 600; opacity: 1;">{{ status_line }}</p>
+        <p style="margin-top: 6px;">{{ slot.on|length }} appliance{{ '' if slot.on|length == 1 else 's' }} on · {{ slot.load_w }} W load · ☀️ {{ slot.solar_w }} W solar
+          {% if slot.budget_w is defined %} · budget {{ slot.budget_w }} W{% endif %}</p>
+        <div class="row" style="margin-top: 18px;">
+          <a class="btn btn-white btn-sm" href="{{ url_for('compare') }}">Compare with normal <span class="arrow-box"><svg width="14" height="14"><use href="#i-arrow"/></svg></span></a>
+          {% if plan.battery_death_time %}
+            <span class="chip" style="background: rgba(240,70,110,.3); color:#fff;">⚠️ Battery dies {{ plan.battery_death_pretty }}</span>
+          {% else %}
+            <span class="chip" style="background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4);">✓ Battery lasts all day · lowest {{ plan.min_battery_percent|round|int }}%</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="shape sphere violet" style="width: 120px; height: 120px; right: -30px; bottom: -30px; opacity: .9;"></div>
+  </section>
+
+  {# ---------- quick stats ---------- #}
+  <section class="card span-4 reveal reveal-3">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">✨</span>Today at a glance</h3></div>
+    <dl class="kv">
+      <dt>Essential hours</dt><dd>{{ plan.essential_served|round(1) }} / {{ plan.essential_wanted }} h</dd>
+      <dt>Grid energy</dt><dd>{{ plan.grid_kwh }} kWh</dd>
+      <dt>Solar used</dt><dd>{{ plan.solar_kwh }} kWh</dd>
+      <dt>Today's bill</dt><dd>{{ format_pkr(plan.bill_pkr) }}</dd>
+      <dt>Month estimate</dt><dd>{{ format_pkr(plan.monthly_bill_pkr) }}</dd>
+      <dt>Next cut</dt><dd>{% if next_cut %}{{ next_cut.pretty }} <span class="muted">({{ next_cut.in_text }})</span>{% else %}none{% endif %}</dd>
+    </dl>
+    {% if compare.essential_gain_hours > 0 %}
+      <p class="chip chip-violet" style="margin-top: 16px; height: auto; padding: 8px 14px; white-space: normal;">🏆 {{ compare.headlines[0] }}</p>
+    {% endif %}
+  </section>
+
+  {# ---------- timeline ---------- #}
+  <section class="card span-12 reveal reveal-3">
+    <div class="card-head">
+      <h3 class="card-title"><span class="card-icon">🕒</span>24-hour power source</h3>
+      <div class="legend">
+        <span><i class="src-grid"></i>Grid</span><span><i class="src-solar"></i>Solar</span>
+        <span><i class="src-battery"></i>Battery</span><span><i class="src-off"></i>Off</span>
+      </div>
+    </div>
+    <div class="timeline">
+      {% for h in plan.hours %}
+        <a class="seg src-{{ h.source }} {% if h.hour == hour %}now{% endif %}" href="?hour={{ h.hour }}"
+           title="{{ h.label }} · {{ h.source }} · {{ h.load_w }} W · battery {{ h.battery_percent_end|round|int }}%"
+           aria-label="{{ h.label }}: {{ h.source }}"></a>
+      {% endfor %}
+    </div>
+    <div class="timeline-labels">{% for h in plan.hours %}<span>{{ '%02d'|format(h.hour) }}</span>{% endfor %}</div>
+  </section>
+
+  {# ---------- battery chart ---------- #}
+  <section class="card span-8 reveal reveal-4">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🔋</span>Battery through the day</h3><span class="muted">shaded = load-shedding</span></div>
+    <div class="chart-box"><canvas id="batteryChart" aria-label="Battery percentage per hour"></canvas></div>
+  </section>
+
+  {# ---------- warnings (event log = singly linked list) ---------- #}
+  <section class="card span-4 reveal reveal-4">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🔔</span>Warnings &amp; events</h3><span class="muted">{{ plan.events|length }}</span></div>
+    {% if plan.events %}
+      <ul class="event-list">
+        {% for e in plan.events %}
+          <li class="{{ e.level }}"><time>{{ '%02d:%02d'|format(e.hour, e.minute) }}</time><span>{{ e.text }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No warnings today. 🎉</p>
+    {% endif %}
+  </section>
+
+  {# ---------- appliance status ---------- #}
+  <section class="card span-8 reveal reveal-5">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🔌</span>Appliances at {{ '%02d'|format(hour) }}:00</h3>
+      <span class="chip">{{ 'Grid hour' if slot.grid_on else 'Load-shedding hour' }}</span></div>
+    {% if appliances %}
+    <div style="overflow-x:auto;">
+      <table class="status-table">
+        <thead><tr><th>Appliance</th><th>Priority</th><th>Watts</th><th>Status</th><th>Why</th><th>Ran today</th></tr></thead>
+        <tbody>
+          {% for a in appliances %}
+            <tr>
+              <td><strong>{{ a.icon }} {{ a.name }}</strong> <span class="muted">· {{ a.room }}</span></td>
+              <td><span class="chip prio-{{ a.priority }}">{{ a.priority_name }}</span></td>
+              <td>{{ a.watts }} W</td>
+              <td><span class="state state-{{ a.state }}">{{ {'on': '● ON', 'paused': '❚❚ PAUSED', 'off': '○ OFF', 'idle': '– idle'}[a.state] }}</span></td>
+              <td class="muted">{{ a.reason }}</td>
+              <td>{{ a.hours_ran|round(1) }} / {{ a.hours_wanted }} h</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty"><div class="emoji">🔌</div><h3>No appliances yet</h3><p><a href="{{ url_for('house_page') }}">Add some on the House page</a> or load the demo house.</p></div>
+    {% endif %}
+  </section>
+
+  {# ---------- startup queue ---------- #}
+  <section class="card card-aurora span-4 reveal reveal-5">
+    <div class="card-head"><h3 class="card-title" style="color:#fff;"><span class="card-icon">🚦</span>Startup order</h3>
+      {% if startup %}<span class="chip" style="background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4);">{{ pretty_hour(startup.hour) }}</span>{% endif %}</div>
+    {% if startup %}
+      <p style="margin-bottom: 14px;">When power returns, appliances leave the queue one by one ({{ startup.order|length }} × 30 s) so there is no surge.</p>
+      <div class="chain">
+        <span class="end" style="color:#fff;">FRONT</span>
+        {% for a in startup.order[:6] %}
+          <span class="box"><span class="e">{{ a.icon }}</span>{{ a.name }}<small>+{{ a.after_seconds }}s</small></span>
+          {% if not loop.last %}<span class="arrow" style="color:#fff;">→</span>{% endif %}
+        {% endfor %}
+        {% if startup.order|length > 6 %}<span class="end" style="color:#fff;">+{{ startup.order|length - 6 }} more</span>{% endif %}
+      </div>
+    {% else %}
+      <p>No power returns today, so there is no startup queue.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+<script>
+  (function () {
+    var labels = {{ plan.hours|map(attribute='label')|list|tojson }};
+    var data = {{ plan.battery_percent|tojson }};
+    var cuts = [];
+    {{ plan.hours|selectattr('grid_on', 'equalto', false)|map(attribute='hour')|list|tojson }}.forEach(function (h) { cuts.push(h); });
+    PowerPlan.batteryLine("batteryChart", labels, [
+      PowerPlan.lineDataset("Smart plan", data, "rgba(139,108,255,0.45)", "rgba(255,46,147,0.02)", "#6A4CFF")
+    ], cuts);
+  })();
+</script>
+{% endblock %}

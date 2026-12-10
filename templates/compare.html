@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Compare{% endblock %}
+{% block content %}
+<div class="reveal reveal-1" style="margin-bottom: 22px;">
+  <span class="eyebrow">⚖️ Normal vs smart · same day, same battery</span>
+  <h1 class="page-title" style="max-width: 900px;">{{ compare.headlines[0].split(' running ')[0] if ' running ' in compare.headlines[0] else compare.headlines[0] }}
+    {% if ' running ' in compare.headlines[0] %}<span class="grad-text">running {{ compare.headlines[0].split(' running ')[1] }}</span>{% endif %}</h1>
+  <div class="stack" style="gap: 6px; margin-top: 10px;">
+    {% for line in compare.headlines[1:] %}<p>✓ {{ line }}</p>{% endfor %}
+  </div>
+</div>
+
+<div class="bento">
+  <section class="card span-5 vs-col reveal reveal-2">
+    <div class="card-head">
+      <div><span class="eyebrow">Without PowerPlan</span><h3>Normal plan</h3></div>
+      <span class="chip">No priorities</span>
+    </div>
+    <p style="margin-bottom: 16px;">Runs everything you want until the battery is empty, then everything goes off.</p>
+    <dl class="kv">
+      <dt>Battery dies at</dt><dd style="color: var(--danger);">{{ normal.battery_death_pretty or 'never' }}</dd>
+      <dt>Lowest battery</dt><dd>{{ normal.min_battery_percent|round|int }}%</dd>
+      <dt>Essential hours</dt><dd>{{ normal.essential_served|round(1) }} / {{ normal.essential_wanted }} h</dd>
+      <dt>Grid energy</dt><dd>{{ normal.grid_kwh }} kWh</dd>
+      <dt>Bill today</dt><dd>{{ format_pkr(normal.bill_pkr) }}</dd>
+      <dt>Startup surge</dt><dd>{{ compare.max_surge_normal_w }} W at once</dd>
+    </dl>
+  </section>
+
+  <div class="span-2 reveal reveal-3" style="display:grid; place-items:center;"><span class="vs-badge">VS</span></div>
+
+  <section class="card card-gradient span-5 vs-col reveal reveal-3">
+    <div class="card-head">
+      <div><span class="eyebrow" style="color:#fff;">With PowerPlan</span><h3>Smart plan</h3></div>
+      <span class="chip" style="background: rgba(255,255,255,.2); color:#fff; border-color: rgba(255,255,255,.4);">Priority queue</span>
+    </div>
+    <p style="margin-bottom: 16px;">Shares the battery across every cut hour and serves essentials first.</p>
+    <dl class="kv">
+      <dt>Battery dies at</dt><dd>{{ smart.battery_death_pretty or 'never ✓' }}</dd>
+      <dt>Lowest battery</dt><dd>{{ smart.min_battery_percent|round|int }}%</dd>
+      <dt>Essential hours</dt><dd>{{ smart.essential_served|round(1) }} / {{ smart.essential_wanted }} h</dd>
+      <dt>Grid energy</dt><dd>{{ smart.grid_kwh }} kWh</dd>
+      <dt>Bill today</dt><dd>{{ format_pkr(smart.bill_pkr) }}</dd>
+      <dt>Startup surge</dt><dd>one at a time</dd>
+    </dl>
+  </section>
+
+  <section class="card span-8 reveal reveal-4">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🔋</span>Battery: normal vs smart</h3><span class="muted">shaded = load-shedding</span></div>
+    <div class="chart-box tall"><canvas id="cmpBattery" aria-label="Battery percentage, normal versus smart"></canvas></div>
+  </section>
+
+  <section class="card span-4 reveal reveal-4">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">📈</span>The difference</h3></div>
+    <div class="stack" style="gap: 16px;">
+      <div><div class="big-number grad-text">+{{ compare.essential_gain_hours|round(1) }} h</div><p>more essential running time</p></div>
+      <div><div class="big-number">{{ compare.essential_gain_percent }}%</div><p>longer essential backup</p></div>
+      <div><div class="big-number">{{ format_pkr(compare.bill_diff_pkr|abs) }}</div>
+        <p>{{ 'saved on the bill' if compare.bill_diff_pkr > 0 else ('extra on the bill (spent charging)' if compare.bill_diff_pkr < 0 else 'same bill — the gain is free') }}</p></div>
+    </div>
+  </section>
+
+  <section class="card span-12 reveal reveal-5">
+    <div class="card-head"><h3 class="card-title"><span class="card-icon">🌀</span>Hours each important appliance ran (Essential + High)</h3></div>
+    <div class="chart-box tall"><canvas id="cmpEssential" aria-label="Hours each essential appliance ran"></canvas></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+<script>
+  fetch({{ url_for('api_compare')|tojson }})
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      PowerPlan.batteryLine("cmpBattery", d.labels, [
+        PowerPlan.lineDataset("Smart plan", d.smart_battery, "rgba(139,108,255,0.40)", "rgba(255,46,147,0.02)", "#6A4CFF"),
+        PowerPlan.lineDataset("Normal plan", d.normal_battery, "rgba(0,0,0,0)", "rgba(0,0,0,0)", "#FF8A3D", true)
+      ], d.cut_hours);
+      PowerPlan.barChart("cmpEssential", d.essential_labels, [
+        PowerPlan.barDataset("Wanted", d.essential_wanted, "rgba(95,106,128,0.25)", "rgba(95,106,128,0.35)"),
+        PowerPlan.barDataset("Normal", d.essential_normal, "#FFC83B", "#FF8A3D"),
+        PowerPlan.barDataset("Smart", d.essential_smart, "#B79CFF", "#6A4CFF")
+      ], { horizontal: true });
+    });
+</script>
+{% endblock %}
